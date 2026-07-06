@@ -719,9 +719,9 @@ function makeTokenStyles() {
     },
     tokenNumber: {
       fontFamily: "Inter_700Bold",
-      fontSize: 80,
-      letterSpacing: 12,
-      lineHeight: 92,
+      fontSize: 64,
+      letterSpacing: 8,
+      lineHeight: 76,
     },
     tokenInstruction: {
       fontFamily: "Inter_400Regular",
