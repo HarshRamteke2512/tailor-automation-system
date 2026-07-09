@@ -28,13 +28,11 @@ interface AppState {
   orders: Order[];
   addOrder: (o: Omit<Order, "id" | "token" | "status" | "createdAt">) => Promise<Order | null>;
   updateStatus: (id: number, status: OrderStatus) => Promise<void>;
-  setFabricPhoto: (id: number, dataUrl: string) => void;
   refreshOrders: () => Promise<void>;
   apiConfig: { javaUrl: string; pythonUrl: string };
   setApiConfig: (c: { javaUrl: string; pythonUrl: string }) => void;
   prefs: { notifications: boolean; haptics: boolean };
   setPrefs: (p: { notifications: boolean; haptics: boolean }) => void;
-  loading: boolean;
 }
 
 const NORMALIZE_STATUS: Record<string, OrderStatus> = {
@@ -57,7 +55,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [apiConfig, setApiConfigState] = useState(DEFAULTS);
   const [prefs, setPrefsState] = useState({ notifications: true, haptics: true });
   const [ready, setReady] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   // 1. Restore User Auth Session & Config Metadata
   useEffect(() => {
@@ -92,7 +89,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const fetchOrders = async () => {
       for (let i = 0; i < 5; i++) {
         try {
-          setLoading(i === 0);
           const res = await fetch(`${apiConfig.javaUrl}/api/orders`);
           if (!res.ok) throw new Error("Failed to read server records");
           const data = await res.json();
@@ -105,17 +101,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
             status: NORMALIZE_STATUS[o.status as keyof typeof NORMALIZE_STATUS] || o.status || "Pending"
           }));
           setOrders(formattedData);
-          setLoading(false);
           return;
         } catch (err) {
           console.error(`Fetch attempt ${i + 1}/5 failed:`, err);
-          if (i < 4) {
-            if (i === 0) setLoading(false);
-            await new Promise(r => setTimeout(r, 2000));
-          }
+          if (i < 4) await new Promise(r => setTimeout(r, 2000));
         }
       }
-      setLoading(false);
     };
 
     fetchOrders();
@@ -219,12 +210,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const setFabricPhoto = (id: number, dataUrl: string) =>
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, fabricPhoto: dataUrl } : o)));
-
   const refreshOrders = async () => {
     try {
-      setLoading(true);
       const res = await fetch(`${apiConfig.javaUrl}/api/orders`);
       if (!res.ok) throw new Error("Failed to fetch orders");
       const data = await res.json();
@@ -238,8 +225,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setOrders(formattedData);
     } catch (err) {
       console.error("Refresh failed:", err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -262,13 +247,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         orders,
         addOrder,
         updateStatus,
-        setFabricPhoto,
         refreshOrders,
         apiConfig,
         setApiConfig,
         prefs,
         setPrefs,
-        loading,
       }}
     >
       {children}
