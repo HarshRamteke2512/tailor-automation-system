@@ -551,52 +551,6 @@ function makeSettingsStyles() {
       paddingHorizontal: 16,
       gap: 0,
     },
-    sectionHeader: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 11,
-      letterSpacing: 1.4,
-      marginTop: 28,
-      marginBottom: 8,
-      marginLeft: 4,
-    },
-    group: {
-      borderRadius: 14,
-      overflow: "hidden",
-      borderWidth: 1,
-      borderColor: "transparent",
-    },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 14,
-      paddingVertical: 13,
-      gap: 12,
-      minHeight: 52,
-    },
-    iconWrap: {
-      width: 30,
-      height: 30,
-      borderRadius: 8,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    rowLabel: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 15,
-      flex: 1,
-    },
-    rowRight: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      flexShrink: 0,
-      maxWidth: 160,
-    },
-    rowValue: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 14,
-      flexShrink: 1,
-    },
     profileCard: {
       flexDirection: "row",
       alignItems: "center",
@@ -646,59 +600,6 @@ function makeSettingsStyles() {
     signOutText: {
       fontFamily: "Inter_600SemiBold",
       fontSize: 16,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.65)",
-      justifyContent: "flex-end",
-    },
-    modalCard: {
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      borderWidth: 1,
-      padding: 24,
-      paddingBottom: 36,
-    },
-    modalHandle: {
-      width: 36,
-      height: 4,
-      backgroundColor: "#444",
-      borderRadius: 2,
-      alignSelf: "center",
-      marginBottom: 20,
-    },
-    modalTitle: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 17,
-      marginBottom: 4,
-    },
-    modalSub: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 13,
-      marginBottom: 16,
-    },
-    modalInput: {
-      borderWidth: 1,
-      borderRadius: 10,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontFamily: "Inter_400Regular",
-      fontSize: 15,
-      marginBottom: 20,
-    },
-    modalButtons: {
-      flexDirection: "row",
-      gap: 12,
-    },
-    modalBtn: {
-      flex: 1,
-      paddingVertical: 13,
-      borderRadius: 12,
-      alignItems: "center",
-    },
-    modalBtnText: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 15,
     },
   });
 }

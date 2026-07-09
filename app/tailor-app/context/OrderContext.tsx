@@ -6,6 +6,11 @@ import * as api from "@/lib/api";
 
 // ─── Types ──────────────────────────────────────────────────
 
+export interface GarmentItem {
+  type: string;
+  quantity: number;
+}
+
 export interface OrderMeasurements {
   chest?: number | null;
   waist?: number | null;
@@ -24,6 +29,7 @@ export interface OrderItem {
   customer_name: string;
   phone_number?: string;
   garment_type: string;
+  garments: GarmentItem[];
   garment_style?: string;
   status: string;
   created_at: string;

@@ -30,28 +30,28 @@ const DEMO_TOKENS: OrderItem[] = [
   {
     id: 1, token: 1042,
     customer_name: "Arjun Sharma", phone_number: "+91 98765 43210",
-    garment_type: "Suit", garment_style: "Double-breasted, peak lapel, navy fabric",
+    garment_type: "Suit", garments: [{ type: "Suit", quantity: 1 }], garment_style: "Double-breasted, peak lapel, navy fabric",
     status: "pending", created_at: new Date().toISOString(),
     measurements: { chest: 42, waist: 36, hip: 40, shoulder: 18, sleeve: 25, shirt_length: 30, trouser_length: 42, neck: 16, notes: "Slight chest alteration needed. Customer prefers slim cut." },
   },
   {
     id: 2, token: 1043,
     customer_name: "Rajesh Gupta", phone_number: "+91 91234 56789",
-    garment_type: "Sherwani", garment_style: "Off-white, embroidered collar",
+    garment_type: "Sherwani", garments: [{ type: "Sherwani", quantity: 1 }], garment_style: "Off-white, embroidered collar",
     status: "in_progress", created_at: new Date(Date.now() - 3600000).toISOString(),
     measurements: { chest: 44, waist: 38, hip: 42, shoulder: 19, sleeve: 26, shirt_length: 48, neck: 17, notes: "Embroidery on collar and cuffs. Rush order — deliver by Thursday." },
   },
   {
     id: 3, token: 1044,
     customer_name: "Meena Iyer", phone_number: "+91 99887 76655",
-    garment_type: "Kurta", garment_style: "Cotton, sky blue",
+    garment_type: "Kurta", garments: [{ type: "Kurta", quantity: 1 }], garment_style: "Cotton, sky blue",
     status: "pending", created_at: new Date(Date.now() - 7200000).toISOString(),
     measurements: { chest: 38, waist: 32, hip: 38, shoulder: 16, sleeve: 22, shirt_length: 44, neck: 14 },
   },
   {
     id: 4, token: 1045,
     customer_name: "Vikram Nair", phone_number: "+91 97654 32109",
-    garment_type: "Trouser", garment_style: "Charcoal grey, pleated front",
+    garment_type: "Trouser", garments: [{ type: "Trouser", quantity: 1 }], garment_style: "Charcoal grey, pleated front",
     status: "completed", created_at: new Date(Date.now() - 86400000).toISOString(),
     measurements: { waist: 34, hip: 40, trouser_length: 40, notes: "1 inch hem allowance." },
   },
@@ -119,7 +119,7 @@ function OrderDetailModal({ order: initialOrder, onClose, onStatusUpdated, color
   const s = statusMeta(order.status);
   const m = order.measurements;
 
-  const updateStatus = async (newStatus: string) => {
+  const updateStatus = (newStatus: string) => {
     setUpdatingStatus(newStatus);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setOrder((prev) => ({ ...prev, status: newStatus }));
@@ -181,20 +181,30 @@ function OrderDetailModal({ order: initialOrder, onClose, onStatusUpdated, color
             </View>
           </View>
 
-          {/* Garment */}
+          {/* Clothes */}
           <View style={[dms.section, { borderBottomColor: colors.border }]}>
-            <Text style={[dms.sectionTitle, { color: colors.amber }]}>GARMENT</Text>
-            <View style={dms.garmentRow}>
-              <View style={[dms.garmentIcon, { backgroundColor: colors.amber + "18" }]}>
-                <Feather name="scissors" size={16} color={colors.amber} />
+            <Text style={[dms.sectionTitle, { color: colors.amber }]}>CLOTHES</Text>
+            {(order.garments ?? []).length > 0 ? order.garments.map((g, i) => (
+              <View key={i} style={[dms.garmentRow, { marginBottom: i < order.garments.length - 1 ? 8 : 0 }]}>
+                <View style={[dms.garmentIcon, { backgroundColor: colors.amber + "18" }]}>
+                  <Feather name="scissors" size={16} color={colors.amber} />
+                </View>
+                <View style={{ flex: 1, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={[dms.garmentType, { color: colors.foreground }]}>{g.type}</Text>
+                  <Text style={[dms.garmentStyle, { color: colors.mutedForeground }]}>×{g.quantity}</Text>
+                </View>
               </View>
-              <View>
+            )) : (
+              <View style={dms.garmentRow}>
+                <View style={[dms.garmentIcon, { backgroundColor: colors.amber + "18" }]}>
+                  <Feather name="scissors" size={16} color={colors.amber} />
+                </View>
                 <Text style={[dms.garmentType, { color: colors.foreground }]}>{order.garment_type}</Text>
-                {order.garment_style && (
-                  <Text style={[dms.garmentStyle, { color: colors.mutedForeground }]}>{order.garment_style}</Text>
-                )}
               </View>
-            </View>
+            )}
+            {order.garment_style && (
+              <Text style={[dms.garmentStyle, { color: colors.mutedForeground, marginTop: 8 }]}>{order.garment_style}</Text>
+            )}
           </View>
 
           {/* Measurements */}
@@ -401,10 +411,11 @@ function TokenCard({ order, onPress, colors }: TokenCardProps) {
         <Text style={[tcs.name, { color: colors.foreground }]} numberOfLines={1}>{order.customer_name}</Text>
         <View style={tcs.metaRow}>
           <Feather name="scissors" size={11} color={colors.mutedForeground} />
-          <Text style={[tcs.meta, { color: colors.mutedForeground }]}>{order.garment_type}</Text>
-          {order.garment_style && (
-            <Text style={[tcs.meta, { color: colors.mutedForeground }]} numberOfLines={1}>· {order.garment_style}</Text>
-          )}
+          <Text style={[tcs.meta, { color: colors.mutedForeground }]} numberOfLines={1}>
+            {(order.garments ?? []).length > 0
+              ? order.garments.map((g) => `${g.type}${g.quantity > 1 ? `×${g.quantity}` : ""}`).join(", ")
+              : order.garment_type}
+          </Text>
         </View>
         <Text style={[tcs.time, { color: colors.mutedForeground }]}>{formatTime(order.created_at)}</Text>
       </View>
@@ -579,8 +590,14 @@ export default function KarigarScreen() {
     }
   };
 
+  const totalClothes = displayOrders.reduce(
+    (sum, o) => sum + (o.garments ?? []).reduce((s, g) => s + g.quantity, 0),
+    0,
+  );
+
   const counts = {
     all: displayOrders.length,
+    "total clothes": totalClothes,
     pending: displayOrders.filter((o) => (o.status ?? "pending") === "pending").length,
     in_progress: displayOrders.filter((o) => o.status === "in_progress").length,
     completed: displayOrders.filter((o) => o.status === "completed").length,
@@ -613,10 +630,11 @@ export default function KarigarScreen() {
 
       <View style={st.statsRow}>
         {[
-          { label: "Total",    value: counts.all,         color: colors.amber },
-          { label: "Pending",  value: counts.pending,     color: "#F59E0B" },
-          { label: "Active",   value: counts.in_progress, color: "#4A82B8" },
-          { label: "Done",     value: counts.completed,   color: "#10B981" },
+          { label: "Total",        value: counts.all,              color: colors.amber },
+          { label: "Total Clothes", value: counts["total clothes"], color: colors.amber },
+          { label: "Pending",      value: counts.pending,          color: "#F59E0B" },
+          { label: "Active",       value: counts.in_progress,      color: "#4A82B8" },
+          { label: "Done",         value: counts.completed,        color: "#10B981" },
         ].map((stat) => (
           <View key={stat.label} style={[st.statCard, { backgroundColor: colors.card, borderColor: colors.border }, blurStyle]}>
             <Text style={[st.statValue, { color: stat.color }]}>{stat.value}</Text>

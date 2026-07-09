@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
 import { useCreateOrderMutation, useUploadPhotoMutation } from "@/context/OrderContext";
+import type { GarmentItem } from "@/context/OrderContext";
 
 const isWeb = Platform.OS === "web";
 const blurStyle = isWeb ? { backdropFilter: "blur(12px)" as any } : {};
@@ -168,7 +169,7 @@ export default function CounterScreen() {
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [garmentType, setGarmentType] = useState("");
+  const [garments, setGarments] = useState<GarmentItem[]>([{ type: "Shirt", quantity: 1 }]);
   const [garmentStyle, setGarmentStyle] = useState("");
   const [measurements, setMeasurements] = useState<Measurements>({
     chest: "",
@@ -184,13 +185,13 @@ export default function CounterScreen() {
 
   const [loading, setLoading] = useState(false);
   const [token, setToken] = useState<string | null>(null);
-  const [showGarmentPicker, setShowGarmentPicker] = useState(false);
+  const [showGarmentPicker, setShowGarmentPicker] = useState<number | null>(null);
 
-  const activeMeasurements = garmentType ? MEASUREMENTS_BY_GARMENT[garmentType] ?? MEASUREMENTS_BY_GARMENT.Shirt : [];
+  const activeMeasurementFields = [...new Set(
+    garments.flatMap((g) => (MEASUREMENTS_BY_GARMENT[g.type] ?? []).map(([, k]) => k)),
+  )] as (keyof Measurements)[];
 
   const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [uploadState, setUploadState] = useState<"idle" | "uploading" | "success" | "error">("idle");
-  const [uploadError, setUploadError] = useState("");
 
   const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -213,8 +214,6 @@ export default function CounterScreen() {
       Alert.alert("File Too Large", "Maximum file size is 5MB."); return;
     }
     setImage(asset);
-    setUploadState("idle");
-    setUploadError("");
   };
 
   const updateMeasurement = (key: keyof Measurements, value: string) => {
@@ -222,8 +221,8 @@ export default function CounterScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!name.trim() || !phone.trim() || !garmentType) {
-      Alert.alert("Missing Fields", "Please fill in Name, Phone and Garment Type.");
+    if (!name.trim() || !phone.trim() || garments.length === 0) {
+      Alert.alert("Missing Fields", "Please fill in Name, Phone and at least one garment.");
       return;
     }
 
@@ -239,7 +238,7 @@ export default function CounterScreen() {
       const order = await createOrderMutation.mutateAsync({
         customer_name: name.trim(),
         phone_number: phone.trim(),
-        garment_type: garmentType,
+        garments,
         garment_style: garmentStyle.trim(),
         measurements: hasMeasurements ? {
           chest: m.chest ? parseFloat(m.chest) : null,
@@ -258,13 +257,7 @@ export default function CounterScreen() {
       setToken(String(order.token));
 
       if (image) {
-        uploadPhotoMutation.mutate(
-          { token: order.token, imageUri: image.uri },
-          {
-            onSuccess: () => setUploadState("success"),
-            onError: () => setUploadState("error"),
-          },
-        );
+        uploadPhotoMutation.mutate({ token: order.token, imageUri: image.uri });
       }
 
       setLoading(false);
@@ -279,7 +272,7 @@ export default function CounterScreen() {
     setToken(null);
     setName("");
     setPhone("");
-    setGarmentType("");
+    setGarments([{ type: "Shirt", quantity: 1 }]);
     setGarmentStyle("");
     setMeasurements({
       chest: "",
@@ -293,7 +286,6 @@ export default function CounterScreen() {
       notes: "",
     });
     setImage(null);
-    setUploadState("idle");
   };
 
   const s = makeStyles(colors);
@@ -344,30 +336,84 @@ export default function CounterScreen() {
           </View>
         </View>
 
-        {/* Garment Details */}
+        {/* Number of Clothes */}
         <View style={s.section}>
-          <Text style={s.sectionTitle}>GARMENT</Text>
+          <Text style={s.sectionTitle}>NUMBER OF CLOTHES</Text>
 
-          <View style={s.field}>
-            <Text style={s.label}>Type *</Text>
-            <TouchableOpacity
-              style={s.picker}
-              onPress={() => setShowGarmentPicker(true)}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  s.pickerText,
-                  !garmentType && { color: colors.mutedForeground },
-                ]}
-              >
-                {garmentType || "Select garment type"}
-              </Text>
-              <Feather name="chevron-down" size={18} color={colors.mutedForeground} />
-            </TouchableOpacity>
-          </View>
+          {garments.map((g, i) => (
+            <View key={i} style={s.garmentRow}>
+              <View style={{ flex: 1 }}>
+                <TouchableOpacity
+                  style={s.picker}
+                  onPress={() => setShowGarmentPicker(i)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.pickerText}>{g.type}</Text>
+                  <Feather name="chevron-down" size={18} color={colors.mutedForeground} />
+                </TouchableOpacity>
+              </View>
+              <View style={{ width: 70, marginLeft: 8 }}>
+                <TextInput
+                  style={s.measureInput}
+                  value={String(g.quantity)}
+                  onChangeText={(v) => {
+                    const qty = Math.max(1, Number(v) || 1);
+                    const updated = [...garments];
+                    updated[i] = { ...updated[i], quantity: qty };
+                    setGarments(updated);
+                  }}
+                  keyboardType="number-pad"
+                  placeholder="1"
+                  placeholderTextColor={colors.mutedForeground}
+                />
+              </View>
+              {garments.length > 1 && (
+                <TouchableOpacity
+                  style={{ marginLeft: 8, width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}
+                  onPress={() => {
+                    const updated = garments.filter((_, j) => j !== i);
+                    const allFields = new Set(updated.flatMap((x) => (MEASUREMENTS_BY_GARMENT[x.type] ?? []).map(([, k]) => k)));
+                    setGarments(updated);
+                    setMeasurements((prev) => {
+                      const next = { ...prev };
+                      for (const key of Object.keys(next)) {
+                        if (key !== "notes" && !allFields.has(key as keyof Measurements)) {
+                          (next as any)[key] = "";
+                        }
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  <Feather name="trash-2" size={16} color={colors.mutedForeground} />
+                </TouchableOpacity>
+              )}
+            </View>
+          ))}
 
-          <View style={s.field}>
+          <TouchableOpacity
+            style={[s.addGarmentBtn, { borderColor: colors.border }]}
+            onPress={() => {
+              const updated = [...garments, { type: GARMENT_TYPES[0], quantity: 1 }];
+              const allFields = new Set(updated.flatMap((x) => (MEASUREMENTS_BY_GARMENT[x.type] ?? []).map(([, k]) => k)));
+              setGarments(updated);
+              setMeasurements((prev) => {
+                const next = { ...prev };
+                for (const key of Object.keys(next)) {
+                  if (key !== "notes" && !allFields.has(key as keyof Measurements)) {
+                    (next as any)[key] = "";
+                  }
+                }
+                return next;
+              });
+            }}
+            activeOpacity={0.7}
+          >
+            <Feather name="plus" size={16} color={colors.primary} />
+            <Text style={[s.addGarmentText, { color: colors.primary }]}>Add Garment</Text>
+          </TouchableOpacity>
+
+          <View style={[s.field, { marginTop: 12 }]}>
             <Text style={s.label}>Style / Description</Text>
             <TextInput
               style={[s.input, s.multiline]}
@@ -387,19 +433,23 @@ export default function CounterScreen() {
           <Text style={s.sectionTitle}>MEASUREMENTS (inches)</Text>
 
           <View style={s.measureGrid}>
-            {(activeMeasurements as [string, keyof Measurements][]).map(([label, key]) => (
-              <View key={key} style={s.measureField}>
-                <Text style={s.measureLabel}>{label}</Text>
-                <TextInput
-                  style={s.measureInput}
-                  value={measurements[key]}
-                  onChangeText={(v) => updateMeasurement(key, v)}
-                  placeholder="0.0"
-                  placeholderTextColor={colors.mutedForeground}
-                  keyboardType="decimal-pad"
-                />
-              </View>
-            ))}
+            {activeMeasurementFields.map((key) => {
+              const entry = GARMENT_TYPES.flatMap((gt) => MEASUREMENTS_BY_GARMENT[gt] ?? []).find(([, k]) => k === key);
+              const label = entry?.[0] ?? key;
+              return (
+                <View key={key} style={s.measureField}>
+                  <Text style={s.measureLabel}>{label}</Text>
+                  <TextInput
+                    style={s.measureInput}
+                    value={measurements[key]}
+                    onChangeText={(v) => updateMeasurement(key, v)}
+                    placeholder="0.0"
+                    placeholderTextColor={colors.mutedForeground}
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+              );
+            })}
           </View>
 
           <View style={[s.field, { marginTop: 8 }]}>
@@ -433,7 +483,7 @@ export default function CounterScreen() {
               <Image source={{ uri: image.uri }} style={{ width: "100%", height: 160, borderRadius: 12, borderWidth: 1, borderColor: colors.border }} resizeMode="cover" />
               <TouchableOpacity
                 style={{ position: "absolute", top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.destructive, alignItems: "center", justifyContent: "center" }}
-                onPress={() => { setImage(null); setUploadState("idle"); }}
+                onPress={() => { setImage(null); }}
               >
                 <Feather name="x" size={12} color="#fff" />
               </TouchableOpacity>
@@ -478,12 +528,12 @@ export default function CounterScreen() {
       <Modal
         transparent
         animationType="slide"
-        visible={showGarmentPicker}
-        onRequestClose={() => setShowGarmentPicker(false)}
+        visible={showGarmentPicker !== null}
+        onRequestClose={() => setShowGarmentPicker(null)}
       >
         <Pressable
           style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" }}
-          onPress={() => setShowGarmentPicker(false)}
+          onPress={() => setShowGarmentPicker(null)}
         >
           <View
             style={[
@@ -493,47 +543,49 @@ export default function CounterScreen() {
           >
             <View style={s.pickerHandle} />
             <Text style={s.pickerModalTitle}>Select Garment Type</Text>
-              {GARMENT_TYPES.map((type) => (
-                <TouchableOpacity
-                  key={type}
-                  style={[
-                    s.pickerOption,
-                    garmentType === type && { backgroundColor: colors.primary + "20" },
-                  ]}
-                  onPress={() => {
-                    const prev = garmentType;
-                    setGarmentType(type);
-                    if (prev !== type) {
-                      const prevFields = new Set((MEASUREMENTS_BY_GARMENT[prev] ?? []).map(([, k]) => k));
-                      const nextFields = new Set((MEASUREMENTS_BY_GARMENT[type] ?? []).map(([, k]) => k));
-                      setMeasurements((m) => {
-                        const cleared = { ...m };
-                        for (const key of prevFields) {
-                          if (!nextFields.has(key)) {
-                            cleared[key] = "";
+              {GARMENT_TYPES.map((type) => {
+                const idx = showGarmentPicker!;
+                const isSelected = garments[idx]?.type === type;
+                return (
+                  <TouchableOpacity
+                    key={type}
+                    style={[
+                      s.pickerOption,
+                      isSelected && { backgroundColor: colors.primary + "20" },
+                    ]}
+                    onPress={() => {
+                      const updated = [...garments];
+                      updated[idx] = { ...updated[idx], type };
+                      const allFields = new Set(updated.flatMap((x) => (MEASUREMENTS_BY_GARMENT[x.type] ?? []).map(([, k]) => k)));
+                      setGarments(updated);
+                      setMeasurements((prev) => {
+                        const next = { ...prev };
+                        for (const key of Object.keys(next)) {
+                          if (key !== "notes" && !allFields.has(key as keyof Measurements)) {
+                            (next as any)[key] = "";
                           }
                         }
-                        return cleared;
+                        return next;
                       });
-                    }
-                    setShowGarmentPicker(false);
-                    Haptics.selectionAsync();
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      s.pickerOptionText,
-                      garmentType === type && { color: colors.primary },
-                    ]}
+                      setShowGarmentPicker(null);
+                      Haptics.selectionAsync();
+                    }}
+                    activeOpacity={0.7}
                   >
-                    {type}
-                  </Text>
-                  {garmentType === type && (
-                    <Feather name="check" size={18} color={colors.primary} />
-                  )}
-                </TouchableOpacity>
-              ))}
+                    <Text
+                      style={[
+                        s.pickerOptionText,
+                        isSelected && { color: colors.primary },
+                      ]}
+                    >
+                      {type}
+                    </Text>
+                    {isSelected && (
+                      <Feather name="check" size={18} color={colors.primary} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
           </View>
         </Pressable>
       </Modal>
@@ -689,6 +741,9 @@ function makeStyles(colors: ReturnType<typeof useColors>) {
     },
     photoBtn: { flex: 1, height: 80, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center", gap: 6 },
     photoBtnText: { fontFamily: "Inter_500Medium", fontSize: 13, color: colors.foreground },
+    garmentRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+    addGarmentBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderStyle: "dashed" },
+    addGarmentText: { fontFamily: "Inter_500Medium", fontSize: 13 },
   });
 }
 

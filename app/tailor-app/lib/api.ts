@@ -1,4 +1,19 @@
-import { type OrderItem, type OrderMeasurements } from "@/context/OrderContext";
+import { type OrderItem, type OrderMeasurements, type GarmentItem } from "@/context/OrderContext";
+
+// ─── Garment helpers ───────────────────────────────────────
+
+function garmentsToString(garments: GarmentItem[]): string {
+  return garments.map((g) => `${g.type}${g.quantity > 1 ? `×${g.quantity}` : ""}`).join(", ");
+}
+
+function parseGarmentType(garmentType: string): GarmentItem[] {
+  if (!garmentType) return [];
+  return garmentType.split(",").map((s: string) => {
+    const trimmed = s.trim();
+    const m = trimmed.match(/^(.+?)(?:×(\d+))?$/);
+    return { type: m?.[1] ?? trimmed, quantity: m?.[2] ? Number(m[2]) : 1 };
+  });
+}
 
 // ─── Status Mapping ────────────────────────────────────────
 
@@ -55,6 +70,7 @@ interface BackendOrder {
   orderId: number;
   customerName: string;
   garmentType: string;
+  garments?: GarmentItem[];
   measurements?: Record<string, string | null>;
   phone?: string;
   style?: string;
@@ -66,12 +82,14 @@ interface BackendOrder {
 }
 
 function backendToOrderItem(backend: BackendOrder): OrderItem {
+  const garments = backend.garments || parseGarmentType(backend.garmentType);
   return {
     id: backend.orderId,
     token: parseInt(backend.token, 10),
     customer_name: backend.customerName,
     phone_number: backend.phone,
     garment_type: backend.garmentType,
+    garments,
     garment_style: backend.style,
     status: mapStatusFromBackend(backend.status),
     created_at: backend.createdAt,
@@ -85,7 +103,7 @@ function backendToOrderItem(backend: BackendOrder): OrderItem {
 export interface CreateOrderPayload {
   customer_name: string;
   phone_number: string;
-  garment_type: string;
+  garments: GarmentItem[];
   garment_style: string;
   measurements?: OrderMeasurements;
   fabricPhoto?: string;
@@ -94,6 +112,7 @@ export interface CreateOrderPayload {
 interface BackendCreatePayload {
   customerName: string;
   garmentType: string;
+  garments: GarmentItem[];
   measurements?: Record<string, string>;
   phone: string;
   style: string;
@@ -103,7 +122,8 @@ interface BackendCreatePayload {
 function createOrderToBackend(payload: CreateOrderPayload): BackendCreatePayload {
   return {
     customerName: payload.customer_name,
-    garmentType: payload.garment_type,
+    garmentType: garmentsToString(payload.garments),
+    garments: payload.garments,
     measurements: mapMeasurementsToBackend(payload.measurements),
     phone: payload.phone_number,
     style: payload.garment_style,
